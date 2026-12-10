@@ -16,10 +16,6 @@ import {
   collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, setDoc,
 } from 'firebase/firestore';
 
-/* ═══════════════════════════════════════════════════════════════════════
-   FIREBASE
-   ═══════════════════════════════════════════════════════════════════════ */
-
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
@@ -40,10 +36,6 @@ if (FIREBASE_ON) {
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   });
 }
-
-/* ═══════════════════════════════════════════════════════════════════════
-   CONSTANTS & HELPERS
-   ═══════════════════════════════════════════════════════════════════════ */
 
 const DEFAULT_CATEGORIES = [
   { name: 'Housing & Rent', color: '#78716C' },
@@ -112,10 +104,6 @@ function formatDate(ts) {
   const d = new Date(ts || Date.now());
   return d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
 }
-
-/* ═══════════════════════════════════════════════════════════════════════
-   STORE
-   ═══════════════════════════════════════════════════════════════════════ */
 
 const LOCAL_KEY = 'peso-ledger:v2';
 
@@ -242,9 +230,6 @@ function createFirebaseStore(uid) {
 
 const createStore = (uid) => (FIREBASE_ON && uid ? createFirebaseStore(uid) : createLocalStore());
 
-/* ═══════════════════════════════════════════════════════════════════════
-   HOOKS
-   ═══════════════════════════════════════════════════════════════════════ */
 
 function useAuth() {
   const [user, setUser] = useState(null);
@@ -310,13 +295,11 @@ function useToasts() {
   return { toasts, push, dismiss };
 }
 
-// PWA Installation Hook
 function usePWA() {
   const [installPrompt, setInstallPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(false);
 
   useEffect(() => {
-    // Check if already installed
     if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
       setIsInstalled(true);
     }
