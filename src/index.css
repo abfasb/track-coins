@@ -1,48 +1,61 @@
 @import "tailwindcss";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-surface2: var(--c-surface2);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-faint: var(--c-faint);
+  --color-positive: var(--c-positive);
+  --color-negative: var(--c-negative);
+  --color-accent: var(--c-accent);
+  --color-accent-fg: var(--c-accent-fg);
+  --color-hover: var(--c-hover);
+}
 
 @layer base {
   :root {
-    --c-bg: 248 249 250;
-    --c-surface: 255 255 255;
-    --c-surface2: 250 250 251;
-    --c-line: 229 231 235;
-    --c-line-strong: 209 213 219;
-    --c-ink: 17 24 39;
-    --c-muted: 107 114 128;
-    --c-faint: 156 163 175;
-    --c-positive: 5 150 105;
-    --c-negative: 220 38 38;
-    --c-accent: 17 24 39;
-    --c-accent-fg: 255 255 255;
-    --c-hover: 243 244 246;
+    /* Warm editorial palette — light */
+    --c-bg: #f7f5f0;
+    --c-surface: #ffffff;
+    --c-surface2: #faf8f3;
+    --c-line: #ebe7df;
+    --c-line-strong: #d8d3c8;
+    --c-ink: #14120f;
+    --c-muted: #6b655a;
+    --c-faint: #a5a093;
+    --c-positive: #0f7350;
+    --c-negative: #b42318;
+    --c-accent: #14120f;
+    --c-accent-fg: #f7f5f0;
+    --c-hover: #f2eee6;
     color-scheme: light;
   }
 
   .dark {
-    --c-bg: 10 11 13;
-    --c-surface: 19 21 24;
-    --c-surface2: 24 26 30;
-    --c-line: 38 41 46;
-    --c-line-strong: 54 58 65;
-    --c-ink: 236 238 242;
-    --c-muted: 150 156 166;
-    --c-faint: 110 116 126;
-    --c-positive: 52 211 153;
-    --c-negative: 248 113 113;
-    --c-accent: 236 238 242;
-    --c-accent-fg: 16 18 21;
-    --c-hover: 29 32 37;
+    /* Warm editorial palette — dark */
+    --c-bg: #0f0e0c;
+    --c-surface: #1a1814;
+    --c-surface2: #21201b;
+    --c-line: #2a2620;
+    --c-line-strong: #3e3a32;
+    --c-ink: #f2efe8;
+    --c-muted: #8e8779;
+    --c-faint: #5e594f;
+    --c-positive: #4ade80;
+    --c-negative: #f87171;
+    --c-accent: #f2efe8;
+    --c-accent-fg: #0f0e0c;
+    --c-hover: #26241e;
     color-scheme: dark;
   }
 
-  html,
-  body,
-  #root {
+  html, body, #root {
     height: 100%;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
 
   body {
@@ -51,14 +64,16 @@
   }
 
   ::selection {
-    background: rgb(var(--c-ink) / 0.12);
+    background: var(--c-ink);
+    color: var(--c-bg);
   }
 }
 
 @layer utilities {
   .num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-variant-numeric: tabular-nums;
-    font-feature-settings: 'tnum';
+    letter-spacing: -0.02em;
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
@@ -67,4 +82,21 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+}
+
+@keyframes heroIn {
+  from { opacity: 0.35; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes rowIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
