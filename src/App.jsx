@@ -191,11 +191,15 @@ function createFirebaseStore(uid) {
   return {
     kind: 'firebase',
     subscribe(handlers) {
+      const onErr = (name) => (err) => {
+        console.error(`[firebase:${name}]`, err);
+        handlers.error?.(name, err);
+      };
       const unsubs = [
-        onSnapshot(exRef, (s) => handlers.expenses?.(toArr(s))),
-        onSnapshot(moRef, (s) => handlers.months?.(toArr(s))),
-        onSnapshot(caRef, (s) => handlers.categories?.(toArr(s))),
-        onSnapshot(stRef, (s) => handlers.settings?.(s.exists() ? s.data() : {})),
+        onSnapshot(exRef, (s) => handlers.expenses?.(toArr(s)), onErr('expenses')),
+        onSnapshot(moRef, (s) => handlers.months?.(toArr(s)), onErr('months')),
+        onSnapshot(caRef, (s) => handlers.categories?.(toArr(s)), onErr('categories')),
+        onSnapshot(stRef, (s) => handlers.settings?.(s.exists() ? s.data() : {}), onErr('settings')),
       ];
       return () => unsubs.forEach((u) => u());
     },
@@ -339,6 +343,13 @@ function useBudget(uid) {
       months: (months) => { arrived.current.m = true; setState((s) => ({ ...s, months })); check(); },
       categories: (categories) => { arrived.current.c = true; setState((s) => ({ ...s, categories })); check(); },
       settings: (settings) => { arrived.current.s = true; setState((s) => ({ ...s, settings })); check(); },
+      error: (name) => {
+        if (name === 'expenses') arrived.current.e = true;
+        if (name === 'months') arrived.current.m = true;
+        if (name === 'categories') arrived.current.c = true;
+        if (name === 'settings') arrived.current.s = true;
+        check();
+      }
     });
     return () => unsub();
   }, [uid]);
@@ -364,10 +375,10 @@ function useBudget(uid) {
           }));
           const current = monthKey();
           const months = [{ id: current, startingSalary: 0, extraIncome: 0, createdAt: now }];
-          store.seed({ categories, months });
+          Promise.resolve(store.seed({ categories, months })).catch((err) => console.error('Seed failed:', err));
           setActiveMonthState(current);
         } else {
-          store.saveSettings({ seeded: true });
+          Promise.resolve(store.saveSettings({ seeded: true })).catch(console.error);
         }
       }
     }
@@ -409,21 +420,21 @@ function useBudget(uid) {
 
   const setActiveMonth = useCallback((m) => {
     setActiveMonthState(m);
-    storeRef.current?.saveSettings({ activeMonth: m });
+    Promise.resolve(storeRef.current?.saveSettings({ activeMonth: m })).catch(console.error);
   }, []);
 
   const actions = useMemo(() => ({
-    addExpense: (d) => storeRef.current?.addExpense(d),
-    addExpenses: (items) => storeRef.current?.addExpenses(items),
-    updateExpense: (id, p) => storeRef.current?.updateExpense(id, p),
-    deleteExpense: (id) => storeRef.current?.deleteExpense(id),
-    deleteExpenses: (ids) => storeRef.current?.deleteExpenses(ids),
-    saveMonth: (id, p) => storeRef.current?.saveMonth(id, p),
-    addCategory: (d) => storeRef.current?.addCategory(d),
-    updateCategory: (id, p) => storeRef.current?.updateCategory(id, p),
-    deleteCategory: (id) => storeRef.current?.deleteCategory(id),
-    saveSettings: (p) => storeRef.current?.saveSettings(p),
-    wipe: () => storeRef.current?.wipe(),
+    addExpense: (d) => Promise.resolve(storeRef.current?.addExpense(d)).catch(console.error),
+    addExpenses: (items) => Promise.resolve(storeRef.current?.addExpenses(items)).catch(console.error),
+    updateExpense: (id, p) => Promise.resolve(storeRef.current?.updateExpense(id, p)).catch(console.error),
+    deleteExpense: (id) => Promise.resolve(storeRef.current?.deleteExpense(id)).catch(console.error),
+    deleteExpenses: (ids) => Promise.resolve(storeRef.current?.deleteExpenses(ids)).catch(console.error),
+    saveMonth: (id, p) => Promise.resolve(storeRef.current?.saveMonth(id, p)).catch(console.error),
+    addCategory: (d) => Promise.resolve(storeRef.current?.addCategory(d)).catch(console.error),
+    updateCategory: (id, p) => Promise.resolve(storeRef.current?.updateCategory(id, p)).catch(console.error),
+    deleteCategory: (id) => Promise.resolve(storeRef.current?.deleteCategory(id)).catch(console.error),
+    saveSettings: (p) => Promise.resolve(storeRef.current?.saveSettings(p)).catch(console.error),
+    wipe: () => Promise.resolve(storeRef.current?.wipe()).catch(console.error),
   }), []);
 
   return {
@@ -1275,7 +1286,7 @@ function Categories({
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
-   SETTINGS (Redesigned with Tabs)
+   SETTINGS
    ═══════════════════════════════════════════════════════════════════════ */
 
 function SettingsModal({
