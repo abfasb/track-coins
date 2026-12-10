@@ -1,15 +1,10 @@
-// ═══════════════════════════════════════════════════════════════════════
-// PESO LEDGER — single-file monthly salary & expense tracker
-// React · Tailwind · Firebase Firestore · localStorage fallback
-// ═══════════════════════════════════════════════════════════════════════
-
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ChevronLeft, ChevronRight, Plus, MoreHorizontal, Moon, Sun, Settings as Cog,
   Download, RotateCcw, Cloud, CloudOff, CornerDownLeft, X, Check, Pencil,
-  Trash2, ListFilter, Mail, LogOut, TriangleAlert, Monitor, LayoutDashboard,
-  Wallet, Tags, Database, User
+  Trash2, ListFilter, Mail, LogOut, TriangleAlert, Monitor, Tags, Database, User,
+  Smartphone
 } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
 import {
@@ -313,6 +308,48 @@ function useToasts() {
     setTimeout(() => setToasts((l) => l.filter((x) => x.id !== id)), t.duration ?? 4200);
   }, []);
   return { toasts, push, dismiss };
+}
+
+// PWA Installation Hook
+function usePWA() {
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [isInstalled, setIsInstalled] = useState(false);
+
+  useEffect(() => {
+    // Check if already installed
+    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+      setIsInstalled(true);
+    }
+
+    const handleBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+
+    const handleInstalled = () => {
+      setIsInstalled(true);
+      setInstallPrompt(null);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleInstalled);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleInstalled);
+    };
+  }, []);
+
+  const triggerInstall = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setInstallPrompt(null);
+    }
+  };
+
+  return { installPrompt, isInstalled, triggerInstall };
 }
 
 function useBudget(uid) {
@@ -1293,6 +1330,7 @@ function SettingsModal({
   open, onClose, settings, onSave, categories, onAddCategory, onDeleteCategory,
   onExportCSV, onExportJSON, onReset, onWipe, theme, setTheme,
   user, mode, linkEmail, signOutNow, push,
+  installPrompt, isInstalled, triggerInstall
 }) {
   const [activeTab, setActiveTab] = useState('general');
   const [email, setEmail] = useState('');
@@ -1357,6 +1395,21 @@ function SettingsModal({
         <div className="flex-1 p-6 sm:p-8 space-y-8 overflow-y-auto max-h-[60vh] sm:max-h-[70vh]">
           {activeTab === 'general' && (
             <>
+              {/* PWA Install Section */}
+              {!isInstalled && installPrompt && (
+                <div className="rounded-xl border border-positive/30 bg-positive/5 p-4 flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-[14px] font-semibold text-ink flex items-center gap-2">
+                      <Smartphone size={16} className="text-positive" /> Install Peso Ledger
+                    </h3>
+                    <p className="text-[12px] text-muted mt-1">Install the app on your device for offline access and a native feel.</p>
+                  </div>
+                  <button onClick={triggerInstall} className={cx(btnBase, btnPrimary, 'shrink-0')}>
+                    Install
+                  </button>
+                </div>
+              )}
+
               <div>
                 <h3 className="text-[14px] font-semibold text-ink">Appearance</h3>
                 <p className="text-[12px] text-muted mb-3">Choose how Peso Ledger looks on this device.</p>
@@ -1804,6 +1857,7 @@ export default function App() {
   const budget = useBudget(auth.ready ? auth.user?.uid ?? null : null);
   const { theme, setTheme, toggle } = useTheme();
   const toast = useToasts();
+  const pwa = usePWA();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newMonthOpen, setNewMonthOpen] = useState(false);
@@ -1985,6 +2039,9 @@ export default function App() {
         linkEmail={auth.linkEmail}
         signOutNow={auth.signOutNow}
         push={toast.push}
+        installPrompt={pwa.installPrompt}
+        isInstalled={pwa.isInstalled}
+        triggerInstall={pwa.triggerInstall}
       />
 
       <NewMonthModal
