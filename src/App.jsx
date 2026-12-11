@@ -37,6 +37,10 @@ if (FIREBASE_ON) {
   });
 }
 
+/* ═══════════════════════════════════════════════════════════════════════
+   CONSTANTS & HELPERS
+   ═══════════════════════════════════════════════════════════════════════ */
+
 const DEFAULT_CATEGORIES = [
   { name: 'Housing & Rent', color: '#78716C' },
   { name: 'Bills & Utilities', color: '#64748B' },
@@ -104,6 +108,7 @@ function formatDate(ts) {
   const d = new Date(ts || Date.now());
   return d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
 }
+
 
 const LOCAL_KEY = 'peso-ledger:v2';
 
@@ -230,7 +235,6 @@ function createFirebaseStore(uid) {
 
 const createStore = (uid) => (FIREBASE_ON && uid ? createFirebaseStore(uid) : createLocalStore());
 
-
 function useAuth() {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(!FIREBASE_ON);
@@ -303,20 +307,16 @@ function usePWA() {
     if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
       setIsInstalled(true);
     }
-
     const handleBeforeInstall = (e) => {
       e.preventDefault();
       setInstallPrompt(e);
     };
-
     const handleInstalled = () => {
       setIsInstalled(true);
       setInstallPrompt(null);
     };
-
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
     window.addEventListener('appinstalled', handleInstalled);
-
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
       window.removeEventListener('appinstalled', handleInstalled);
@@ -469,10 +469,6 @@ function useBudget(uid) {
   };
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   UI PRIMITIVES
-   ═══════════════════════════════════════════════════════════════════════ */
-
 const btnBase = 'inline-flex items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20 disabled:pointer-events-none disabled:opacity-40 select-none';
 const btnPrimary = 'h-9 px-3.5 bg-accent text-accent-fg hover:opacity-90 active:scale-[0.98] shadow-sm';
 const btnOutline = 'h-9 px-3 border border-line bg-surface text-ink hover:bg-hover active:scale-[0.98] shadow-sm';
@@ -496,7 +492,7 @@ function Modal({ open, onClose, title, description, children, footer, width = 'm
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6">
+    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6 overflow-hidden">
       <div
         className="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm animate-[rowIn_160ms_ease]"
         onClick={onClose}
@@ -511,7 +507,7 @@ function Modal({ open, onClose, title, description, children, footer, width = 'm
         style={{ animation: 'modalIn 220ms cubic-bezier(0.16,1,0.3,1)' }}
       >
         {(title || description) && (
-          <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
+          <div className="flex items-start justify-between gap-4 border-b border-line px-5 sm:px-6 py-4 sm:py-5">
             <div>
               <h2 className="text-[16px] font-semibold tracking-tight">{title}</h2>
               {description && <p className="mt-1 text-[12px] text-muted">{description}</p>}
@@ -521,9 +517,9 @@ function Modal({ open, onClose, title, description, children, footer, width = 'm
             </button>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">{children}</div>
         {footer && (
-          <div className="flex items-center justify-end gap-2 border-t border-line px-6 py-4">{footer}</div>
+          <div className="flex items-center justify-end gap-2 border-t border-line px-5 sm:px-6 py-4">{footer}</div>
         )}
       </div>
     </div>,
@@ -545,7 +541,7 @@ function MoneyInput({ value, onCommit, className, inputClassName, ariaLabel }) {
   };
 
   return (
-    <div className={cx('flex items-baseline', className)}>
+    <div className={cx('flex items-baseline min-w-0', className)}>
       <span className="mr-1 text-[0.65em] font-medium text-faint">₱</span>
       <input
         ref={ref}
@@ -596,7 +592,7 @@ function Dropdown({ trigger, children, align = 'right', width = 'w-56' }) {
       {open && (
         <div
           className={cx(
-            'absolute z-50 mt-1.5 rounded-xl border border-line bg-surface p-1 shadow-xl',
+            'absolute z-50 mt-1.5 rounded-xl border border-line bg-surface p-1 shadow-xl max-w-[calc(100vw-2rem)]',
             align === 'right' ? 'right-0' : 'left-0',
             width,
           )}
@@ -620,7 +616,7 @@ function MenuItem({ icon: Icon, children, onClick, danger = false }) {
       )}
     >
       {Icon && <Icon size={14} strokeWidth={2} className={danger ? 'text-negative' : 'text-muted'} />}
-      <span className="flex-1 truncate">{children}</span>
+      <span className="flex-1 truncate min-w-0">{children}</span>
     </button>
   );
 }
@@ -637,12 +633,12 @@ function CategorySelect({ categories, value, onChange, onCreate, className }) {
           onClick={toggle}
           className={cx(
             'flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-left text-[13px] transition-colors',
-            'hover:bg-hover focus:border-lineStrong focus:outline-none focus:ring-2 focus:ring-ink/10',
+            'hover:bg-hover focus:border-lineStrong focus:outline-none focus:ring-2 focus:ring-ink/10 min-w-0',
             className,
           )}
         >
           <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: selected.color }} />
-          <span className="flex-1 truncate text-ink font-medium">{selected.name}</span>
+          <span className="flex-1 truncate text-ink font-medium min-w-0">{selected.name}</span>
           <ChevronRight size={12} strokeWidth={2} className="shrink-0 text-faint" />
         </button>
       )}
@@ -658,8 +654,8 @@ function CategorySelect({ categories, value, onChange, onCreate, className }) {
                 className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-hover"
               >
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: cat.color }} />
-                <span className="flex-1 truncate">{cat.name}</span>
-                {cat.id === value && <Check size={14} strokeWidth={2.5} className="text-positive" />}
+                <span className="flex-1 truncate min-w-0">{cat.name}</span>
+                {cat.id === value && <Check size={14} strokeWidth={2.5} className="text-positive shrink-0" />}
               </button>
             ))}
           </div>
@@ -669,7 +665,7 @@ function CategorySelect({ categories, value, onChange, onCreate, className }) {
               onClick={() => { close(); onCreate?.(); }}
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-muted hover:bg-hover hover:text-ink"
             >
-              <Plus size={14} strokeWidth={2} /> New category
+              <Plus size={14} strokeWidth={2} className="shrink-0" /> New category
             </button>
           </div>
         </>
@@ -678,57 +674,54 @@ function CategorySelect({ categories, value, onChange, onCreate, className }) {
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   TOP BAR
-   ═══════════════════════════════════════════════════════════════════════ */
 
 function TopBar({ month, onMonthChange, onNewMonth, onMenuOpen, onSettings, onToggleTheme, theme }) {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-5 sm:px-8">
-        <div className="flex items-center gap-2.5">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-8">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <div className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-[14px] font-bold text-accent-fg shadow-sm">
             ₱
           </div>
-          <span className="hidden text-[13px] font-semibold uppercase tracking-[0.14em] text-ink sm:block">
+          <span className="hidden text-[13px] font-semibold uppercase tracking-[0.14em] text-ink md:block">
             Peso Ledger
           </span>
         </div>
 
-        <div className="mx-auto flex items-center rounded-xl border border-line bg-surface shadow-sm">
+        <div className="flex items-center rounded-xl border border-line bg-surface shadow-sm shrink-0">
           <button
             type="button"
             onClick={() => onMonthChange(shiftMonth(month, -1))}
-            className="grid h-9 w-9 place-items-center rounded-l-xl text-muted transition-colors hover:bg-hover hover:text-ink"
+            className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-l-xl text-muted transition-colors hover:bg-hover hover:text-ink"
             aria-label="Previous month"
           >
             <ChevronLeft size={16} strokeWidth={2} />
           </button>
-          <div className="num min-w-[120px] px-2 text-center text-[13px] font-semibold tracking-tight sm:min-w-[140px]">
+          <div className="num min-w-[100px] sm:min-w-[130px] px-1 text-center text-[12px] sm:text-[13px] font-semibold tracking-tight">
             {monthLabel(month)}
           </div>
           <button
             type="button"
             onClick={() => onMonthChange(shiftMonth(month, 1))}
-            className="grid h-9 w-9 place-items-center rounded-r-xl text-muted transition-colors hover:bg-hover hover:text-ink"
+            className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-r-xl text-muted transition-colors hover:bg-hover hover:text-ink"
             aria-label="Next month"
           >
             <ChevronRight size={16} strokeWidth={2} />
           </button>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center justify-end gap-0.5 sm:gap-1.5 shrink-0">
           <button
             type="button"
             onClick={onNewMonth}
-            className="hidden h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-[13px] font-medium text-ink shadow-sm transition-colors hover:bg-hover sm:inline-flex"
+            className="hidden h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-[13px] font-medium text-ink shadow-sm transition-colors hover:bg-hover md:inline-flex"
           >
             <Plus size={14} strokeWidth={2} /> New month
           </button>
           <button
             type="button"
             onClick={onNewMonth}
-            className={cx(btnBase, btnIcon, 'sm:hidden')}
+            className={cx(btnBase, btnIcon, 'md:hidden h-8 w-8')}
             aria-label="New month"
           >
             <Plus size={18} strokeWidth={2} />
@@ -737,7 +730,7 @@ function TopBar({ month, onMonthChange, onNewMonth, onMenuOpen, onSettings, onTo
           <Dropdown
             width="w-52"
             trigger={({ toggle }) => (
-              <button type="button" onClick={toggle} className={cx(btnBase, btnIcon)} aria-label="Actions">
+              <button type="button" onClick={toggle} className={cx(btnBase, btnIcon, 'h-8 w-8')} aria-label="Actions">
                 <MoreHorizontal size={18} strokeWidth={2} />
               </button>
             )}
@@ -754,13 +747,13 @@ function TopBar({ month, onMonthChange, onNewMonth, onMenuOpen, onSettings, onTo
             )}
           </Dropdown>
 
-          <div className="mx-1 h-5 w-px bg-line" />
+          <div className="mx-0.5 h-5 w-px bg-line hidden sm:block" />
 
-          <button type="button" onClick={onToggleTheme} className={cx(btnBase, btnIcon)} aria-label="Toggle theme">
+          <button type="button" onClick={onToggleTheme} className={cx(btnBase, btnIcon, 'h-8 w-8')} aria-label="Toggle theme">
             {theme === 'dark' ? <Sun size={16} strokeWidth={2} /> : <Moon size={16} strokeWidth={2} />}
           </button>
 
-          <button type="button" onClick={onSettings} className={cx(btnBase, btnIcon)} aria-label="Settings">
+          <button type="button" onClick={onSettings} className={cx(btnBase, btnIcon, 'h-8 w-8')} aria-label="Settings">
             <Cog size={16} strokeWidth={2} />
           </button>
         </div>
@@ -769,9 +762,6 @@ function TopBar({ month, onMonthChange, onNewMonth, onMenuOpen, onSettings, onTo
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   HERO
-   ═══════════════════════════════════════════════════════════════════════ */
 
 function Hero({
   month, startingSalary, extraIncome, pool, totalDeducted, remaining,
@@ -783,22 +773,22 @@ function Hero({
 
   return (
     <section className="border-b border-line bg-surface/30">
-      <div className="mx-auto max-w-6xl px-5 pb-12 pt-10 sm:px-8 sm:pb-16 sm:pt-14">
+      <div className="mx-auto max-w-6xl px-5 pb-12 pt-10 sm:px-8 sm:pb-16 sm:pt-14 overflow-hidden">
         <div className="grid items-end gap-10 lg:grid-cols-[1fr_auto] lg:gap-16">
           {/* Left — hero number */}
           <div className="min-w-0">
             <div className="mb-4 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted">
               <span className={cx('h-2 w-2 rounded-full shadow-sm', overspent ? 'bg-negative' : 'bg-positive')} />
               <span>Remaining cash</span>
-              <span className="h-px flex-1 bg-line" />
-              <span className="num font-medium tracking-widest text-faint">{monthLabel(month)}</span>
+              <span className="h-px flex-1 bg-line hidden sm:block" />
+              <span className="num font-medium tracking-widest text-faint hidden sm:block">{monthLabel(month)}</span>
             </div>
 
             <div
               key={remaining}
               className={cx(
                 'num truncate font-semibold leading-[0.9] tracking-[-0.04em]',
-                'text-[clamp(64px,12vw,120px)]',
+                'text-[clamp(56px,12vw,120px)]',
                 overspent ? 'text-negative' : 'text-ink',
               )}
               style={{ animation: 'heroIn 300ms cubic-bezier(0.16,1,0.3,1)' }}
@@ -806,7 +796,7 @@ function Hero({
               {formatPeso(remaining)}
             </div>
 
-            <div className="mt-5 flex items-baseline gap-2 text-[13px] text-muted">
+            <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] text-muted">
               <span className={cx('num font-semibold', overspent ? 'text-negative' : 'text-ink')}>
                 {Math.round(absPct)}%
               </span>
@@ -814,7 +804,6 @@ function Hero({
             </div>
           </div>
 
-          {/* Right — salary / extra / deducted */}
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 lg:w-[400px] lg:grid-cols-1 lg:gap-6">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted mb-1.5">
@@ -877,10 +866,6 @@ function Hero({
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   QUICK ADD
-   ═══════════════════════════════════════════════════════════════════════ */
-
 function QuickAdd({ categories, defaultCategoryId, onAdd, onCreateCategory }) {
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
@@ -906,29 +891,29 @@ function QuickAdd({ categories, defaultCategoryId, onAdd, onCreateCategory }) {
 
   return (
     <section className="border-b border-line bg-surface shadow-sm relative z-20">
-      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+      <div className="mx-auto max-w-6xl px-4 sm:px-8">
         <form onSubmit={submit} className="py-4">
-          <div className="mb-2.5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-muted">
+          <div className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-muted">
             <CornerDownLeft size={12} strokeWidth={2.5} />
             New deduction
           </div>
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <input
               value={title}
               onChange={(e) => { setTitle(e.target.value); setError(''); }}
               placeholder="What did you spend on?"
-              className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface px-4 text-[14px] font-medium text-ink placeholder:text-faint placeholder:font-normal transition-colors focus:border-lineStrong focus:outline-none focus:ring-2 focus:ring-ink/10 shadow-sm"
+              className="h-14 min-w-0 flex-1 rounded-xl border border-line bg-surface px-4 py-2 text-[15px] font-medium text-ink placeholder:text-faint placeholder:font-normal transition-colors focus:border-lineStrong focus:outline-none focus:ring-2 focus:ring-ink/10 shadow-sm"
               aria-label="Description"
             />
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-11 flex-1 items-center rounded-xl border border-line bg-surface px-4 shadow-sm sm:w-40 sm:flex-none">
+            <div className="flex flex-col sm:flex-row items-stretch gap-2.5 w-full sm:w-auto">
+              <div className="flex h-12 w-full sm:w-36 items-center rounded-xl border border-line bg-surface px-4 shadow-sm shrink-0">
                 <span className="text-[14px] font-medium text-muted mr-1">₱</span>
                 <input
                   value={amount}
                   onChange={(e) => { setAmount(e.target.value.replace(/[^0-9.]/g, '')); setError(''); }}
                   inputMode="decimal"
                   placeholder="0.00"
-                  className="num w-full min-w-0 bg-transparent text-[14px] font-medium text-ink placeholder:text-faint placeholder:font-normal focus:outline-none"
+                  className="num w-full min-w-0 bg-transparent text-[15px] font-medium text-ink placeholder:text-faint placeholder:font-normal focus:outline-none"
                   aria-label="Amount"
                 />
               </div>
@@ -937,11 +922,11 @@ function QuickAdd({ categories, defaultCategoryId, onAdd, onCreateCategory }) {
                 value={categoryId}
                 onChange={setCategoryId}
                 onCreate={onCreateCategory}
-                className="h-11 flex-1 rounded-xl sm:w-56 sm:flex-none"
+                className="h-12 w-full sm:w-48 rounded-xl shrink-0"
               />
               <button
                 type="submit"
-                className={cx(btnBase, btnPrimary, 'h-11 shrink-0 px-6 rounded-xl text-[14px]')}
+                className={cx(btnBase, btnPrimary, 'h-12 w-full sm:w-auto shrink-0 px-6 rounded-xl text-[15px]')}
               >
                 Deduct
               </button>
@@ -954,9 +939,6 @@ function QuickAdd({ categories, defaultCategoryId, onAdd, onCreateCategory }) {
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   LEDGER
-   ═══════════════════════════════════════════════════════════════════════ */
 
 function ExpenseRow({ expense, category, categories, onUpdate, onDelete }) {
   const [editing, setEditing] = useState(false);
@@ -982,43 +964,45 @@ function ExpenseRow({ expense, category, categories, onUpdate, onDelete }) {
 
   if (editing) {
     return (
-      <li className="bg-surface2 px-4 py-4 rounded-xl shadow-inner border border-lineStrong">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <li className="bg-surface2 px-3 sm:px-4 py-3 sm:py-4 rounded-xl shadow-inner border border-lineStrong">
+        <div className="flex flex-col gap-2.5">
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium text-ink focus:border-lineStrong focus:outline-none focus:ring-2 focus:ring-ink/10 shadow-sm"
+            className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-[14px] font-medium text-ink focus:border-lineStrong focus:outline-none focus:ring-2 focus:ring-ink/10 shadow-sm"
             autoFocus
             onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
           />
-          <div className="flex items-center gap-2">
-            <div className="flex h-10 items-center rounded-lg border border-line bg-surface px-3 shadow-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex h-10 flex-1 min-w-[100px] items-center rounded-lg border border-line bg-surface px-3 shadow-sm">
               <span className="text-[13px] font-medium text-muted mr-1">₱</span>
               <input
                 value={amount}
                 onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
                 inputMode="decimal"
-                className="num w-24 bg-transparent text-[13px] font-medium text-ink focus:outline-none"
+                className="num w-full bg-transparent text-[14px] font-medium text-ink focus:outline-none"
                 onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
               />
             </div>
-            <CategorySelect categories={categories} value={categoryId} onChange={setCategoryId} className="h-10 w-44" />
-            <button
-              type="button"
-              onClick={save}
-              className="grid h-10 w-10 place-items-center rounded-lg bg-accent text-accent-fg hover:opacity-90 shadow-sm"
-              aria-label="Save"
-            >
-              <Check size={16} strokeWidth={2.5} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditing(false)}
-              className="grid h-10 w-10 place-items-center rounded-lg border border-line bg-surface text-muted hover:bg-hover hover:text-ink shadow-sm"
-              aria-label="Cancel"
-            >
-              <X size={16} strokeWidth={2} />
-            </button>
+            <CategorySelect categories={categories} value={categoryId} onChange={setCategoryId} className="h-10 flex-1 min-w-[120px]" />
+            <div className="flex items-center gap-2 ml-auto shrink-0">
+              <button
+                type="button"
+                onClick={save}
+                className="grid h-10 w-10 place-items-center rounded-lg bg-accent text-accent-fg hover:opacity-90 shadow-sm"
+                aria-label="Save"
+              >
+                <Check size={16} strokeWidth={2.5} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="grid h-10 w-10 place-items-center rounded-lg border border-line bg-surface text-muted hover:bg-hover hover:text-ink shadow-sm"
+                aria-label="Cancel"
+              >
+                <X size={16} strokeWidth={2} />
+              </button>
+            </div>
           </div>
         </div>
       </li>
@@ -1026,14 +1010,14 @@ function ExpenseRow({ expense, category, categories, onUpdate, onDelete }) {
   }
 
   return (
-    <li className="group relative flex items-center gap-4 py-4 pl-5 pr-4 transition-colors hover:bg-hover/40">
+    <li className="group relative flex items-center gap-3 sm:gap-4 py-3 sm:py-4 pl-4 sm:pl-5 pr-3 sm:pr-4 transition-colors hover:bg-hover/40">
       <span
         className="absolute inset-y-2 left-0 w-1 rounded-r-md opacity-80 transition-opacity group-hover:opacity-100"
         style={{ background: cat.color }}
       />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[14px] font-semibold text-ink">{expense.title}</p>
-        <p className="mt-1 flex items-center gap-2 text-[11px] font-medium text-muted">
+        <p className="mt-1 flex items-center gap-2 text-[11px] font-medium text-muted min-w-0">
           <span className="truncate">{cat.name}</span>
           <span className="text-faint">·</span>
           <span className="num shrink-0">{formatDate(expense.createdAt)}</span>
@@ -1091,21 +1075,23 @@ function Ledger({ expenses, categories, catMap, filter, onFilterChange, sort, on
 
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
-      <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4 bg-surface/50">
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-[15px] font-semibold tracking-tight">Deductions</h2>
-          <span className="num rounded-md bg-surface2 border border-line px-2 py-0.5 text-[11px] font-bold text-muted">
-            {expenses.length}
-          </span>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-line px-4 sm:px-5 py-4 bg-surface/50">
+        <div className="flex items-center justify-between sm:justify-start gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-[15px] font-semibold tracking-tight">Deductions</h2>
+            <span className="num rounded-md bg-surface2 border border-line px-2 py-0.5 text-[11px] font-bold text-muted">
+              {expenses.length}
+            </span>
+          </div>
         </div>
-        <div className="flex items-center bg-surface2 p-1 rounded-lg border border-line">
+        <div className="flex items-center bg-surface2 p-1 rounded-lg border border-line overflow-x-auto no-scrollbar shrink-0">
           {SORTS.map((o) => (
             <button
               key={o.id}
               type="button"
               onClick={() => onSortChange(o.id)}
               className={cx(
-                'rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all',
+                'rounded-md px-3 py-1.5 text-[11px] font-semibold transition-all whitespace-nowrap',
                 sort === o.id ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
               )}
             >
@@ -1115,7 +1101,7 @@ function Ledger({ expenses, categories, catMap, filter, onFilterChange, sort, on
         </div>
       </div>
 
-      <div className="no-scrollbar overflow-x-auto border-b border-line px-5 py-3 bg-surface/30">
+      <div className="no-scrollbar overflow-x-auto border-b border-line px-4 sm:px-5 py-3 bg-surface/30">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -1178,10 +1164,6 @@ function Ledger({ expenses, categories, catMap, filter, onFilterChange, sort, on
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   CATEGORY BREAKDOWN
-   ═══════════════════════════════════════════════════════════════════════ */
-
 function Categories({
   catTotals, hideEmpty, onToggleHideEmpty, filter, onFilter, pool,
   onAdd, onEdit, onDelete,
@@ -1195,25 +1177,27 @@ function Categories({
 
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
-      <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 bg-surface/50">
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-[15px] font-semibold tracking-tight">Categories</h2>
-          <span className="num rounded-md bg-surface2 border border-line px-2 py-0.5 text-[11px] font-bold text-muted">
-            {rows.length}
-          </span>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line px-4 sm:px-5 py-4 bg-surface/50">
+        <div className="flex items-center justify-between sm:justify-start gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-[15px] font-semibold tracking-tight">Categories</h2>
+            <span className="num rounded-md bg-surface2 border border-line px-2 py-0.5 text-[11px] font-bold text-muted">
+              {rows.length}
+            </span>
+          </div>
         </div>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={onToggleHideEmpty}
-            className="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-muted transition-colors hover:bg-hover hover:text-ink"
+            className="rounded-lg px-3 py-1.5 text-[11px] font-semibold text-muted transition-colors hover:bg-hover hover:text-ink whitespace-nowrap"
           >
             {hideEmpty ? 'Show all' : 'Hide ₱0'}
           </button>
           <button
             type="button"
             onClick={onAdd}
-            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-muted transition-colors hover:bg-hover hover:text-ink"
+            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold text-muted transition-colors hover:bg-hover hover:text-ink whitespace-nowrap"
           >
             <Plus size={12} strokeWidth={2.5} /> Add
           </button>
@@ -1236,14 +1220,14 @@ function Categories({
                   type="button"
                   onClick={() => onFilter(active ? 'all' : c.id)}
                   className={cx(
-                    'min-w-0 flex-1 px-5 py-4 text-left transition-colors',
+                    'min-w-0 flex-1 px-4 sm:px-5 py-4 text-left transition-colors',
                     active ? 'bg-hover' : 'hover:bg-hover/40',
                   )}
                 >
                   <div className="flex items-baseline justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: c.color }} />
-                      <span className="truncate text-[13px] font-medium text-ink">{c.name}</span>
+                      <span className="truncate text-[13px] font-medium text-ink min-w-0">{c.name}</span>
                       {c.count > 0 && (
                         <span className="num shrink-0 rounded-md bg-surface2 border border-line px-1.5 text-[10px] font-bold text-muted">
                           {c.count}
@@ -1297,7 +1281,7 @@ function Categories({
         </ul>
       )}
 
-      <div className="flex items-baseline justify-between border-t border-line px-5 py-3 bg-surface/50">
+      <div className="flex items-baseline justify-between border-t border-line px-4 sm:px-5 py-3 bg-surface/50">
         <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">Total Deducted</span>
         <span className="num text-[13px] font-semibold text-ink">{formatPeso(sum)}</span>
       </div>
@@ -1305,9 +1289,6 @@ function Categories({
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   SETTINGS
-   ═══════════════════════════════════════════════════════════════════════ */
 
 function SettingsModal({
   open, onClose, settings, onSave, categories, onAddCategory, onDeleteCategory,
@@ -1351,10 +1332,10 @@ function SettingsModal({
 
   return (
     <Modal open={open} onClose={onClose} title="Settings" description="Manage your ledger preferences." width="max-w-3xl">
-      <div className="flex flex-col sm:flex-row min-h-[400px]">
+      <div className="flex flex-col sm:flex-row min-h-[400px] w-full overflow-hidden">
         {/* Sidebar */}
-        <div className="w-full border-b border-line bg-surface2/50 p-3 sm:w-48 sm:border-b-0 sm:border-r">
-          <nav className="flex flex-row sm:flex-col gap-1 overflow-x-auto no-scrollbar">
+        <div className="w-full border-b border-line bg-surface2/50 p-3 sm:w-48 sm:border-b-0 sm:border-r overflow-x-auto no-scrollbar shrink-0">
+          <nav className="flex flex-row sm:flex-col gap-1">
             {TABS.map((t) => {
               const Icon = t.icon;
               const active = activeTab === t.id;
@@ -1375,19 +1356,19 @@ function SettingsModal({
         </div>
 
         {/* Content */}
-        <div className="flex-1 p-6 sm:p-8 space-y-8 overflow-y-auto max-h-[60vh] sm:max-h-[70vh]">
+        <div className="flex-1 p-5 sm:p-8 space-y-8 overflow-y-auto overflow-x-hidden max-h-[60vh] sm:max-h-[70vh] w-full min-w-0">
           {activeTab === 'general' && (
             <>
               {/* PWA Install Section */}
               {!isInstalled && installPrompt && (
-                <div className="rounded-xl border border-positive/30 bg-positive/5 p-4 flex items-center justify-between gap-4">
+                <div className="rounded-xl border border-positive/30 bg-positive/5 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div>
                     <h3 className="text-[14px] font-semibold text-ink flex items-center gap-2">
                       <Smartphone size={16} className="text-positive" /> Install Peso Ledger
                     </h3>
                     <p className="text-[12px] text-muted mt-1">Install the app on your device for offline access and a native feel.</p>
                   </div>
-                  <button onClick={triggerInstall} className={cx(btnBase, btnPrimary, 'shrink-0')}>
+                  <button onClick={triggerInstall} className={cx(btnBase, btnPrimary, 'shrink-0 w-full sm:w-auto')}>
                     Install
                   </button>
                 </div>
@@ -1396,7 +1377,7 @@ function SettingsModal({
               <div>
                 <h3 className="text-[14px] font-semibold text-ink">Appearance</h3>
                 <p className="text-[12px] text-muted mb-3">Choose how Peso Ledger looks on this device.</p>
-                <div className="inline-flex rounded-xl border border-line bg-surface p-1 shadow-sm">
+                <div className="inline-flex rounded-xl border border-line bg-surface p-1 shadow-sm overflow-x-auto no-scrollbar max-w-full">
                   {THEMES.map((o) => {
                     const Icon = o.icon;
                     const active = theme === o.id;
@@ -1406,7 +1387,7 @@ function SettingsModal({
                         type="button"
                         onClick={() => setTheme(o.id)}
                         className={cx(
-                          'flex items-center gap-2 rounded-lg px-4 py-2 text-[12px] font-semibold transition-all',
+                          'flex items-center gap-2 rounded-lg px-3 sm:px-4 py-2 text-[12px] font-semibold transition-all shrink-0',
                           active ? 'bg-surface2 text-ink shadow-sm border border-line' : 'text-muted hover:text-ink border border-transparent',
                         )}
                       >
@@ -1421,7 +1402,7 @@ function SettingsModal({
                 <h3 className="text-[14px] font-semibold text-ink">Budget Settings</h3>
                 <p className="text-[12px] text-muted mb-4">Fine-tune how the ledger behaves.</p>
                 <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-line p-4 hover:bg-hover/50 transition-colors">
-                  <div>
+                  <div className="min-w-0">
                     <span className="block text-[13px] font-semibold text-ink">Hide ₱0 categories</span>
                     <span className="block text-[12px] text-muted mt-0.5">Keep your breakdown clean by only showing categories with expenses.</span>
                   </div>
@@ -1429,7 +1410,7 @@ function SettingsModal({
                     type="checkbox"
                     checked={hideEmpty}
                     onChange={(e) => onSave({ hideEmptyCategories: e.target.checked })}
-                    className="mt-1 h-4 w-4 accent-ink rounded cursor-pointer"
+                    className="mt-1 h-4 w-4 shrink-0 accent-ink rounded cursor-pointer"
                   />
                 </label>
               </div>
@@ -1437,28 +1418,28 @@ function SettingsModal({
           )}
 
           {activeTab === 'categories' && (
-            <div>
-              <div className="flex items-center justify-between mb-4">
+            <div className="min-w-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div>
                   <h3 className="text-[14px] font-semibold text-ink">Categories</h3>
                   <p className="text-[12px] text-muted">Default categories can't be deleted.</p>
                 </div>
-                <button type="button" onClick={onAddCategory} className={cx(btnBase, btnPrimary, 'h-8 text-[12px]')}>
+                <button type="button" onClick={onAddCategory} className={cx(btnBase, btnPrimary, 'h-8 text-[12px] shrink-0 w-full sm:w-auto')}>
                   <Plus size={14} strokeWidth={2} /> New
                 </button>
               </div>
               <div className="space-y-2">
                 {categories.map((c) => (
-                  <div key={c.id} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2 shadow-sm">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
-                    <span className="flex-1 truncate text-[13px] font-medium text-ink">{c.name}</span>
+                  <div key={c.id} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2 shadow-sm min-w-0">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.color }} />
+                    <span className="flex-1 truncate text-[13px] font-medium text-ink min-w-0">{c.name}</span>
                     {c.isDefault ? (
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-faint bg-surface2 px-2 py-0.5 rounded border border-line">Default</span>
+                      <span className="text-[10px] shrink-0 font-bold uppercase tracking-wider text-faint bg-surface2 px-2 py-0.5 rounded border border-line">Default</span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => onDeleteCategory(c)}
-                        className="grid h-7 w-7 place-items-center rounded-md text-faint hover:bg-negative/10 hover:text-negative transition-colors"
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-faint hover:bg-negative/10 hover:text-negative transition-colors"
                         aria-label="Delete"
                       >
                         <Trash2 size={14} strokeWidth={2} />
@@ -1475,7 +1456,7 @@ function SettingsModal({
               <h3 className="text-[14px] font-semibold text-ink">Data Management</h3>
               <p className="text-[12px] text-muted mb-4">Export your ledger or clear your data.</p>
               
-              <div className="grid grid-cols-2 gap-3 mb-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
                 <button type="button" onClick={onExportCSV} className={cx(btnBase, btnOutline, 'h-10')}>
                   <Download size={14} strokeWidth={2} /> Export CSV
                 </button>
@@ -1486,7 +1467,7 @@ function SettingsModal({
 
               <div className="border-t border-line pt-6">
                 <h4 className="text-[13px] font-semibold text-ink mb-2">Danger Zone</h4>
-                <button type="button" onClick={onReset} className={cx(btnBase, btnOutline, 'w-full justify-start text-negative border-negative/20 hover:bg-negative/5 mb-2')}>
+                <button type="button" onClick={onReset} className={cx(btnBase, btnOutline, 'w-full justify-start text-negative border-negative/20 hover:bg-negative/5 mb-2 h-10')}>
                   <RotateCcw size={14} strokeWidth={2} /> Reset current month
                 </button>
 
@@ -1494,7 +1475,7 @@ function SettingsModal({
                   <button
                     type="button"
                     onClick={() => setConfirmWipe(true)}
-                    className="flex h-9 w-full items-center justify-start gap-2 rounded-lg px-3 text-[13px] font-medium text-negative hover:bg-negative/10 transition-colors"
+                    className="flex h-10 w-full items-center justify-start gap-2 rounded-lg px-3 text-[13px] font-medium text-negative hover:bg-negative/10 transition-colors"
                   >
                     <Trash2 size={14} strokeWidth={2} /> Delete all data permanently
                   </button>
@@ -1504,18 +1485,18 @@ function SettingsModal({
                       <TriangleAlert size={16} strokeWidth={2} /> Are you absolutely sure?
                     </p>
                     <p className="text-[12px] text-negative/80 mt-1 mb-3">This will delete all months, expenses, and custom categories. This cannot be undone.</p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
                       <button
                         type="button"
                         onClick={() => { onWipe(); setConfirmWipe(false); }}
-                        className="h-8 rounded-lg bg-negative px-3 text-[12px] font-semibold text-white hover:opacity-90 shadow-sm"
+                        className="h-9 rounded-lg bg-negative px-3 text-[12px] font-semibold text-white hover:opacity-90 shadow-sm flex-1"
                       >
                         Yes, delete everything
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmWipe(false)}
-                        className="h-8 rounded-lg px-3 text-[12px] font-semibold text-muted hover:bg-hover hover:text-ink"
+                        className="h-9 rounded-lg px-3 text-[12px] font-semibold text-muted hover:bg-hover hover:text-ink flex-1"
                       >
                         Cancel
                       </button>
@@ -1534,11 +1515,11 @@ function SettingsModal({
               </p>
               
               <div className="rounded-xl border border-line bg-surface2 px-4 py-3 mb-6 shadow-sm">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
                   <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">Status</span>
-                  <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
-                    {mode === 'firebase' ? <Cloud size={14} strokeWidth={2} className="text-positive" /> : <CloudOff size={14} strokeWidth={2} className="text-muted" />}
-                    {!user ? 'Local device' : user.isAnonymous ? 'Guest Session' : user.email}
+                  <span className="flex items-center gap-2 text-[13px] font-semibold text-ink truncate min-w-0">
+                    {mode === 'firebase' ? <Cloud size={14} strokeWidth={2} className="text-positive shrink-0" /> : <CloudOff size={14} strokeWidth={2} className="text-muted shrink-0" />}
+                    <span className="truncate">{!user ? 'Local device' : user.isAnonymous ? 'Guest Session' : user.email}</span>
                   </span>
                 </div>
               </div>
@@ -1546,21 +1527,21 @@ function SettingsModal({
               {mode === 'firebase' && user?.isAnonymous && (
                 <form onSubmit={link} className="space-y-3">
                   <p className="text-[12px] font-medium text-muted">Link an email to sync this ledger across devices.</p>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <div className="relative flex-1">
+                  <div className="flex flex-col gap-2">
+                    <div className="relative w-full">
                       <Mail size={14} strokeWidth={2} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
                       <input
                         type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-                        placeholder="you@email.com" className={cx(inputBase, 'pl-9')}
+                        placeholder="you@email.com" className={cx(inputBase, 'pl-9 h-10')}
                       />
                     </div>
                     <input
                       type="password" required minLength={6} value={password}
                       onChange={(e) => setPassword(e.target.value)} placeholder="Password"
-                      className={cx(inputBase, 'sm:w-40')}
+                      className={cx(inputBase, 'w-full h-10')}
                     />
-                    <button type="submit" disabled={busy} className={cx(btnBase, btnPrimary, 'shrink-0')}>
-                      {busy ? 'Linking…' : 'Link'}
+                    <button type="submit" disabled={busy} className={cx(btnBase, btnPrimary, 'shrink-0 h-10 w-full')}>
+                      {busy ? 'Linking…' : 'Link Account'}
                     </button>
                   </div>
                   {authErr && <p className="text-[12px] font-medium text-negative">{authErr}</p>}
@@ -1568,7 +1549,7 @@ function SettingsModal({
               )}
 
               {mode === 'firebase' && user && !user.isAnonymous && (
-                <button type="button" onClick={signOutNow} className={cx(btnBase, btnOutline, 'w-full justify-start text-negative border-negative/20 hover:bg-negative/5')}>
+                <button type="button" onClick={signOutNow} className={cx(btnBase, btnOutline, 'w-full justify-start text-negative border-negative/20 hover:bg-negative/5 h-10')}>
                   <LogOut size={14} strokeWidth={2} /> Sign out
                 </button>
               )}
@@ -1579,10 +1560,6 @@ function SettingsModal({
     </Modal>
   );
 }
-
-/* ═══════════════════════════════════════════════════════════════════════
-   NEW MONTH DIALOG
-   ═══════════════════════════════════════════════════════════════════════ */
 
 function NewMonthModal({ open, onClose, activeMonth, pool, expenses, catMap, onCreate }) {
   const suggested = useMemo(() => shiftMonth(activeMonth, 1), [activeMonth]);
@@ -1623,11 +1600,11 @@ function NewMonthModal({ open, onClose, activeMonth, pool, expenses, catMap, onC
 
   return (
     <Modal open={open} onClose={onClose} title="New month" description="Categories carry over automatically." width="max-w-md">
-      <form id="new-month-form" onSubmit={submit} className="p-6 space-y-5">
-        <div className="grid grid-cols-2 gap-4">
+      <form id="new-month-form" onSubmit={submit} className="p-5 sm:p-6 space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-muted">Month</label>
-            <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={cx(inputBase, 'num h-10')} />
+            <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={cx(inputBase, 'num h-11')} />
           </div>
           <div>
             <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-muted">Salary (₱)</label>
@@ -1635,7 +1612,7 @@ function NewMonthModal({ open, onClose, activeMonth, pool, expenses, catMap, onC
               value={salary}
               onChange={(e) => setSalary(e.target.value.replace(/[^0-9.]/g, ''))}
               inputMode="decimal"
-              className={cx(inputBase, 'num h-10')}
+              className={cx(inputBase, 'num h-11')}
             />
           </div>
         </div>
@@ -1671,19 +1648,15 @@ function NewMonthModal({ open, onClose, activeMonth, pool, expenses, catMap, onC
         </div>
       </form>
 
-      <div className="flex items-center justify-end gap-2 border-t border-line px-6 py-4 bg-surface2/50 rounded-b-2xl">
-        <button type="button" onClick={onClose} className={cx(btnBase, btnOutline)}>Cancel</button>
-        <button type="submit" form="new-month-form" className={cx(btnBase, btnPrimary)}>
+      <div className="flex flex-col sm:flex-row items-center justify-end gap-2 border-t border-line px-5 sm:px-6 py-4 bg-surface2/50 rounded-b-2xl">
+        <button type="button" onClick={onClose} className={cx(btnBase, btnOutline, 'w-full sm:w-auto h-10')}>Cancel</button>
+        <button type="submit" form="new-month-form" className={cx(btnBase, btnPrimary, 'w-full sm:w-auto h-10')}>
           Create {monthLabel(month || activeMonth)}
         </button>
       </div>
     </Modal>
   );
 }
-
-/* ═══════════════════════════════════════════════════════════════════════
-   CATEGORY DIALOG
-   ═══════════════════════════════════════════════════════════════════════ */
 
 function CategoryModal({ open, mode, category, onClose, onSubmit }) {
   const [name, setName] = useState('');
@@ -1710,7 +1683,7 @@ function CategoryModal({ open, mode, category, onClose, onSubmit }) {
       description={mode === 'edit' ? 'Updates the label everywhere.' : 'Short name, muted tag colour.'}
       width="max-w-sm"
     >
-      <form id="cat-form" onSubmit={submit} className="p-6 space-y-5">
+      <form id="cat-form" onSubmit={submit} className="p-5 sm:p-6 space-y-5">
         <div>
           <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-muted">Name</label>
           <input
@@ -1719,7 +1692,7 @@ function CategoryModal({ open, mode, category, onClose, onSubmit }) {
             placeholder="e.g. Pet care"
             autoFocus
             maxLength={32}
-            className={cx(inputBase, 'h-10')}
+            className={cx(inputBase, 'h-11 text-[15px]')}
           />
         </div>
         <div>
@@ -1732,7 +1705,7 @@ function CategoryModal({ open, mode, category, onClose, onSubmit }) {
                 onClick={() => setColor(s)}
                 aria-label={`Colour ${s}`}
                 className={cx(
-                  'h-7 w-7 rounded-full transition-transform shadow-sm',
+                  'h-8 w-8 rounded-full transition-transform shadow-sm',
                   color === s ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface scale-110' : 'hover:scale-110',
                 )}
                 style={{ background: s }}
@@ -1742,19 +1715,15 @@ function CategoryModal({ open, mode, category, onClose, onSubmit }) {
         </div>
       </form>
 
-      <div className="flex items-center justify-end gap-2 border-t border-line px-6 py-4 bg-surface2/50 rounded-b-2xl">
-        <button type="button" onClick={onClose} className={cx(btnBase, btnOutline)}>Cancel</button>
-        <button type="submit" form="cat-form" className={cx(btnBase, btnPrimary)}>
+      <div className="flex flex-col sm:flex-row items-center justify-end gap-2 border-t border-line px-5 sm:px-6 py-4 bg-surface2/50 rounded-b-2xl">
+        <button type="button" onClick={onClose} className={cx(btnBase, btnOutline, 'w-full sm:w-auto h-10')}>Cancel</button>
+        <button type="submit" form="cat-form" className={cx(btnBase, btnPrimary, 'w-full sm:w-auto h-10')}>
           {mode === 'edit' ? 'Save' : 'Create'}
         </button>
       </div>
     </Modal>
   );
 }
-
-/* ═══════════════════════════════════════════════════════════════════════
-   TOASTS
-   ═══════════════════════════════════════════════════════════════════════ */
 
 function Toasts({ toasts, onDismiss }) {
   if (!toasts.length) return null;
@@ -1791,10 +1760,6 @@ function Toasts({ toasts, onDismiss }) {
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   EXPORTERS
-   ═══════════════════════════════════════════════════════════════════════ */
-
 function download(filename, content, mime) {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -1830,10 +1795,6 @@ function exportJSON({ month, expenses, categories, record }) {
     'application/json',
   );
 }
-
-/* ═══════════════════════════════════════════════════════════════════════
-   APP
-   ═══════════════════════════════════════════════════════════════════════ */
 
 export default function App() {
   const auth = useAuth();
@@ -1940,7 +1901,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-bg text-ink font-sans">
+    <div className="min-h-screen bg-bg text-ink font-sans overflow-x-hidden">
       <TopBar
         month={budget.activeMonth}
         onMonthChange={budget.setActiveMonth}
@@ -1971,7 +1932,7 @@ export default function App() {
         onCreateCategory={() => setCatDialog({ mode: 'create' })}
       />
 
-      <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-10">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.75fr_1fr] lg:gap-8">
           <Ledger
             expenses={budget.monthExpenses}
