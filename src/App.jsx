@@ -4,7 +4,7 @@ import {
   ChevronLeft, ChevronRight, Plus, MoreHorizontal, Moon, Sun, Settings as Cog,
   Download, RotateCcw, Cloud, CloudOff, CornerDownLeft, X, Check, Pencil,
   Trash2, ListFilter, Mail, LogOut, TriangleAlert, Monitor, Tags, Database, User,
-  Smartphone, PiggyBank, TrendingUp, Wallet
+  Smartphone, PiggyBank
 } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
 import {
@@ -67,6 +67,9 @@ const SWATCHES = [
 ];
 
 const UNCAT = { id: '__none__', name: 'Uncategorized', color: '#A5A093' };
+
+/* Savings accent — matches the "Savings & Buffer" category green */
+const SAVINGS_COLOR = '#0F7350';
 
 const cx = (...a) => a.filter(Boolean).join(' ');
 const makeId = () =>
@@ -393,7 +396,7 @@ function useBudget(uid) {
             id: makeId(), name: c.name, color: c.color, isDefault: true, order: i, createdAt: now,
           }));
           const current = monthKey();
-          const months = [{ id: current, startingSalary: 0, extraIncome: 0, savingsAllocation: 0, createdAt: now }];
+          const months = [{ id: current, startingSalary: 0, extraIncome: 0, savingsDeduction: 0, createdAt: now }];
           Promise.resolve(store.seed({ categories, months })).catch((err) => console.error('Seed failed:', err));
           setActiveMonthState(current);
         } else {
@@ -408,13 +411,12 @@ function useBudget(uid) {
     [state.categories],
   );
   const monthRecord = useMemo(
-    () => state.months.find((m) => m.id === activeMonth) || { id: activeMonth, startingSalary: 0, extraIncome: 0, savingsAllocation: 0 },
+    () => state.months.find((m) => m.id === activeMonth) || { id: activeMonth, startingSalary: 0, extraIncome: 0, savingsDeduction: 0 },
     [state.months, activeMonth],
   );
-
   const startingSalary = Number(monthRecord.startingSalary) || 0;
   const extraIncome = Number(monthRecord.extraIncome) || 0;
-  const savingsAllocation = Number(monthRecord.savingsAllocation) || 0;
+  const savingsDeduction = Number(monthRecord.savingsDeduction) || 0;
   const pool = startingSalary + extraIncome;
 
   const monthExpenses = useMemo(
@@ -425,35 +427,12 @@ function useBudget(uid) {
     () => monthExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0),
     [monthExpenses],
   );
+  const remaining = pool - savingsDeduction - totalDeducted;
 
-  // Savings is deducted from salary → available for expenses is pool - savings
-  const available = pool - savingsAllocation;
-  const remaining = available - totalDeducted;
-
-  const expensesPct = pool > 0 ? (totalDeducted / pool) * 100 : (totalDeducted > 0 ? 100 : 0);
-  const savingsPct = pool > 0 ? (savingsAllocation / pool) * 100 : (savingsAllocation > 0 ? 100 : 0);
-  const remainingPct = pool > 0 ? (remaining / pool) * 100 : 0;
-
-  // Cumulative savings — never resets across months
-  const totalSavings = useMemo(
-    () => state.months.reduce((s, m) => s + (Number(m.savingsAllocation) || 0), 0),
-    [state.months],
-  );
-
-  // Savings history with running cumulative total (newest first for display)
-  const savingsHistory = useMemo(() => {
-    const withSavings = state.months
-      .filter((m) => Number(m.savingsAllocation) > 0)
-      .sort((a, b) => a.id.localeCompare(b.id)); // oldest first
-    let running = 0;
-    return withSavings
-      .map((m) => {
-        const amount = Number(m.savingsAllocation) || 0;
-        running += amount;
-        return { month: m.id, amount, cumulative: running };
-      })
-      .reverse(); // newest first for display
-  }, [state.months]);
+  /* Percentage breakdown — savings + expenses + remaining = 100% */
+  const pctExpenses = pool > 0 ? (totalDeducted / pool) * 100 : (totalDeducted > 0 ? 100 : 0);
+  const pctSavings = pool > 0 ? (savingsDeduction / pool) * 100 : (savingsDeduction > 0 ? 100 : 0);
+  const pctRemaining = 100 - pctExpenses - pctSavings; // can be negative when overspent
 
   const catTotals = useMemo(
     () => state.categories
@@ -464,6 +443,29 @@ function useBudget(uid) {
       })
       .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)),
     [state.categories, monthExpenses, pool],
+  );
+
+  /* ── Savings aggregation (cumulative across all months, never resets) ── */
+  const savingsTotal = useMemo(
+    () => state.months.reduce((s, m) => s + (Number(m.savingsDeduction) || 0), 0),
+    [state.months],
+  );
+
+  const savingsHistory = useMemo(
+    () => state.months
+      .filter((m) => (Number(m.savingsDeduction) || 0) > 0)
+      .sort((a, b) => a.id.localeCompare(b.id)) // oldest → newest
+      .map((m) => {
+        const mPool = (Number(m.startingSalary) || 0) + (Number(m.extraIncome) || 0);
+        const amt = Number(m.savingsDeduction) || 0;
+        return {
+          ...m,
+          savingsAmount: amt,
+          pool: mPool,
+          pct: mPool > 0 ? (amt / mPool) * 100 : 0,
+        };
+      }),
+    [state.months],
   );
 
   const setActiveMonth = useCallback((m) => {
@@ -489,12 +491,12 @@ function useBudget(uid) {
     ...state,
     loading,
     activeMonth, setActiveMonth,
-    startingSalary, extraIncome, savingsAllocation, pool,
-    available, remaining,
-    totalDeducted,
-    expensesPct, savingsPct, remainingPct,
-    totalSavings, savingsHistory,
+    startingSalary, extraIncome, savingsDeduction, pool,
+    monthExpenses, totalDeducted, remaining,
+    pctExpenses, pctSavings, pctRemaining,
     catTotals, catMap,
+    savingsTotal, savingsHistory,
+    monthRecord,
     ...actions,
     storeKind: storeRef.current?.kind ?? 'local',
   };
@@ -705,7 +707,7 @@ function CategorySelect({ categories, value, onChange, onCreate, className }) {
   );
 }
 
-function TopBar({ month, onMonthChange, onNewMonth, onMenuOpen, onSettings, onToggleTheme, theme }) {
+function TopBar({ month, onMonthChange, onNewMonth, onMenuOpen, onSettings, onToggleTheme, theme, onSavings }) {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/80 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-8">
@@ -779,6 +781,10 @@ function TopBar({ month, onMonthChange, onNewMonth, onMenuOpen, onSettings, onTo
 
           <div className="mx-0.5 h-5 w-px bg-line hidden sm:block" />
 
+          <button type="button" onClick={onSavings} className={cx(btnBase, btnIcon, 'h-8 w-8')} aria-label="Savings">
+            <PiggyBank size={16} strokeWidth={2} />
+          </button>
+
           <button type="button" onClick={onToggleTheme} className={cx(btnBase, btnIcon, 'h-8 w-8')} aria-label="Toggle theme">
             {theme === 'dark' ? <Sun size={16} strokeWidth={2} /> : <Moon size={16} strokeWidth={2} />}
           </button>
@@ -793,16 +799,16 @@ function TopBar({ month, onMonthChange, onNewMonth, onMenuOpen, onSettings, onTo
 }
 
 function Hero({
-  month, startingSalary, extraIncome, savingsAllocation, pool, totalDeducted, remaining,
-  expensesPct, savingsPct, remainingPct,
-  onSalaryChange, onExtraChange, onSavingsChange,
+  month, startingSalary, extraIncome, savingsDeduction, pool,
+  totalDeducted, remaining, pctExpenses, pctSavings, pctRemaining,
+  savingsTotal,
+  onSalaryChange, onExtraChange, onSavingsChange, onOpenSavings,
 }) {
   const overspent = remaining < 0;
-  const absPct = Math.abs(remainingPct);
-
-  const expensesBar = Math.min(100, Math.max(0, expensesPct));
-  const savingsBar = Math.min(100 - expensesBar, Math.max(0, savingsPct));
-  const remainingBar = Math.max(0, 100 - expensesBar - savingsBar);
+  const absPct = Math.abs(pctRemaining);
+  const savingsW = Math.min(100, Math.max(0, pctSavings));
+  const expensesW = Math.min(100 - savingsW, Math.max(0, pctExpenses));
+  const hasPool = pool > 0;
 
   return (
     <section className="border-b border-line bg-surface/30">
@@ -829,15 +835,38 @@ function Hero({
               {formatPeso(remaining)}
             </div>
 
-            <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] text-muted">
-              <span className={cx('num font-semibold', overspent ? 'text-negative' : 'text-ink')}>
-                {Math.round(absPct)}%
-              </span>
-              <span>{overspent ? 'over budget of' : 'available from'} {formatPeso(pool)}</span>
-            </div>
+            {hasPool ? (
+              <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] text-muted">
+                <span className={cx('num font-semibold', overspent ? 'text-negative' : 'text-ink')}>
+                  {Math.round(absPct)}%
+                </span>
+                <span>{overspent ? 'over budget of' : 'left from'} {formatPeso(pool)}</span>
+                <span className="text-faint">·</span>
+                <span className="num font-medium">{Math.round(pctSavings)}% saved</span>
+                <span className="text-faint">·</span>
+                <span className="num font-medium">{Math.round(pctExpenses)}% spent</span>
+              </div>
+            ) : (
+              <div className="mt-5 text-[13px] text-muted">
+                Set a starting salary to see your breakdown.
+              </div>
+            )}
+
+            {/* Savings pill */}
+            <button
+              type="button"
+              onClick={onOpenSavings}
+              className="mt-4 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-[12px] font-semibold text-muted hover:bg-hover hover:text-ink transition-colors shadow-sm"
+            >
+              <span className="h-2 w-2 rounded-full" style={{ background: SAVINGS_COLOR }} />
+              <PiggyBank size={12} strokeWidth={2} />
+              <span className="num">{formatPeso(savingsTotal)} saved</span>
+              <ChevronRight size={12} strokeWidth={2} className="text-faint" />
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:w-[400px] lg:grid-cols-1 lg:gap-5">
+          {/* Right — 4 stat inputs */}
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:w-[420px] lg:grid-cols-1 lg:gap-6">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted mb-1.5">
                 Starting salary
@@ -850,7 +879,8 @@ function Hero({
                 inputClassName="text-[22px] font-semibold tracking-tight"
               />
             </div>
-            <div className="sm:border-l sm:border-line sm:pl-6 lg:border-l-0 lg:pl-0 lg:border-t lg:border-line lg:pt-4">
+
+            <div className="border-t border-line pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6 lg:border-t lg:border-l-0 lg:pt-4 lg:pl-0">
               <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted mb-1.5">
                 Extra income
               </div>
@@ -862,20 +892,34 @@ function Hero({
                 inputClassName="text-[18px] font-medium tracking-tight"
               />
             </div>
-            <div className="lg:border-t lg:border-line lg:pt-4">
-              <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted mb-1.5 flex items-center gap-1.5">
-                <PiggyBank size={12} className="text-positive" />
-                Monthly savings
+
+            <div className="border-t border-line pt-4 lg:border-t lg:pt-4">
+              <div className="flex items-center justify-between mb-1.5">
+                <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
+                  Savings
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenSavings}
+                  className="flex items-center gap-1 text-[10px] font-semibold text-muted hover:text-ink transition-colors"
+                >
+                  <PiggyBank size={11} strokeWidth={2} /> View
+                </button>
               </div>
               <MoneyInput
-                value={savingsAllocation}
+                value={savingsDeduction}
                 onCommit={onSavingsChange}
-                ariaLabel="Monthly savings allocation"
+                ariaLabel="Savings deduction"
                 className="text-[18px] font-medium tracking-tight"
-                inputClassName="text-[18px] font-medium tracking-tight text-positive"
+                inputClassName="text-[18px] font-medium tracking-tight"
               />
+              <div className="mt-1 text-[10px] font-medium text-muted">
+                {hasPool && <>~{Math.round(pctSavings)}% of salary · </>}
+                <span className="num">{formatPeso(savingsTotal)}</span> total
+              </div>
             </div>
-            <div className="sm:border-l sm:border-line sm:pl-6 lg:border-l-0 lg:pl-0 lg:border-t lg:border-line lg:pt-4">
+
+            <div className="border-t border-line pt-4 sm:border-l sm:pl-6 lg:border-t lg:border-l-0 lg:pt-4 lg:pl-0">
               <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted mb-1.5">
                 Total deducted
               </div>
@@ -886,35 +930,49 @@ function Hero({
           </div>
         </div>
 
-        {/* Segmented progress: expenses | savings | remaining */}
+        {/* Stacked progress bar */}
         <div className="mt-10">
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-line shadow-inner flex">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-line shadow-inner flex">
+            {savingsW > 0 && (
+              <div
+                className="h-full transition-all duration-700 ease-out"
+                style={{ width: `${savingsW}%`, background: SAVINGS_COLOR }}
+              />
+            )}
             <div
-              className={cx('h-full transition-all duration-700 ease-out', overspent ? 'bg-negative' : 'bg-negative/80')}
-              style={{ width: `${expensesBar}%` }}
-            />
-            <div
-              className="h-full bg-positive transition-all duration-700 ease-out"
-              style={{ width: `${savingsBar}%` }}
-            />
-            <div
-              className="h-full bg-ink transition-all duration-700 ease-out"
-              style={{ width: `${remainingBar}%` }}
+              className={cx(
+                'h-full transition-all duration-700 ease-out',
+                overspent ? 'bg-negative' : 'bg-ink',
+              )}
+              style={{ width: `${expensesW}%` }}
             />
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] text-muted font-medium">
-            <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-negative" />
-              Expenses <span className="num font-bold text-ink">{Math.round(expensesPct)}%</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-positive" />
-              Savings <span className="num font-bold text-positive">{Math.round(savingsPct)}%</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-ink" />
-              Remaining <span className="num font-bold text-ink">{Math.round(Math.max(0, remainingPct))}%</span>
-            </span>
+          <div className="mt-3 flex items-center justify-between gap-3 text-[12px] text-muted font-medium flex-wrap">
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full" style={{ background: SAVINGS_COLOR }} />
+                <span className="num">
+                  <span className="font-bold text-ink">{Math.round(pctSavings)}%</span> saved
+                </span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className={cx('h-2 w-2 rounded-full', overspent ? 'bg-negative' : 'bg-ink')} />
+                <span className="num">
+                  <span className={cx('font-bold', overspent ? 'text-negative' : 'text-ink')}>
+                    {Math.round(pctExpenses)}%
+                  </span> spent
+                </span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-line" />
+                <span className="num">
+                  <span className={cx('font-bold', overspent ? 'text-negative' : 'text-muted')}>
+                    {Math.round(Math.abs(pctRemaining))}%
+                  </span> {overspent ? 'over' : 'left'}
+                </span>
+              </span>
+            </div>
+            <span className="num hidden sm:inline">{formatPeso(totalDeducted)}</span>
           </div>
         </div>
       </div>
@@ -1344,234 +1402,240 @@ function Categories({
   );
 }
 
-function ViewTabs({ view, onChange, savingsTotal }) {
-  return (
-    <div className="flex items-center gap-1 rounded-xl border border-line bg-surface p-1 shadow-sm w-full sm:w-fit mb-6">
-      <button
-        type="button"
-        onClick={() => onChange('expenses')}
-        className={cx(
-          'flex flex-1 sm:flex-initial items-center justify-center gap-2 rounded-lg px-4 py-2 text-[13px] font-semibold transition-all whitespace-nowrap',
-          view === 'expenses' ? 'bg-ink text-bg shadow-sm' : 'text-muted hover:text-ink',
-        )}
-      >
-        <ListFilter size={14} strokeWidth={2} /> Expenses
-      </button>
-      <button
-        type="button"
-        onClick={() => onChange('savings')}
-        className={cx(
-          'flex flex-1 sm:flex-initial items-center justify-center gap-2 rounded-lg px-4 py-2 text-[13px] font-semibold transition-all whitespace-nowrap',
-          view === 'savings' ? 'bg-ink text-bg shadow-sm' : 'text-muted hover:text-ink',
-        )}
-      >
-        <PiggyBank size={14} strokeWidth={2} /> Savings
-        {savingsTotal > 0 && (
-          <span className={cx(
-            'num rounded-md px-1.5 py-0.5 text-[10px] font-bold',
-            view === 'savings' ? 'bg-bg/20 text-bg' : 'bg-positive/15 text-positive',
-          )}>
-            {formatPeso(savingsTotal)}
-          </span>
-        )}
-      </button>
-    </div>
-  );
-}
+/* ═══════════════════════════════════════════════════════════════════════
+   SAVINGS MODAL
+   ═══════════════════════════════════════════════════════════════════════ */
 
-function SavingsView({
-  totalSavings, savingsHistory, activeMonth, savingsAllocation, pool,
-  totalDeducted, remaining, expensesPct, savingsPct, remainingPct,
-  onSavingsChange,
+function SavingsModal({
+  open, onClose,
+  savingsTotal, savingsDeduction, savingsHistory,
+  activeMonth, pool, pctSavings, onDeductionChange,
 }) {
-  const monthCount = savingsHistory.length;
-  const avgPerMonth = monthCount > 0 ? totalSavings / monthCount : 0;
-  const overspent = remaining < 0;
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState('');
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setFocused(false);
+    setDraft(savingsDeduction ? String(savingsDeduction) : '');
+  }, [open, savingsDeduction]);
+
+  const commit = () => {
+    setFocused(false);
+    const n = parseAmt(draft);
+    if (n !== savingsDeduction) onDeductionChange(n);
+  };
+
+  const quickPicks = [10, 15, 20, 25];
+  const applyPct = (pct) => {
+    const amount = Math.round((pool * pct) / 100);
+    onDeductionChange(amount);
+    setDraft(String(amount));
+  };
+
+  const maxAmt = Math.max(1, ...savingsHistory.map((m) => m.savingsAmount || 0));
+  const avgPct = savingsHistory.length > 0
+    ? savingsHistory.reduce((s, m) => s + (m.pct || 0), 0) / savingsHistory.length
+    : 0;
+  const avgAmt = savingsHistory.length > 0 ? savingsTotal / savingsHistory.length : 0;
+  const hasPool = pool > 0;
+
+  /* newest first for list */
+  const listRows = useMemo(() => [...savingsHistory].reverse(), [savingsHistory]);
 
   return (
-    <div className="space-y-6">
-      {/* Cumulative savings hero */}
-      <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
-        <div className="relative px-5 sm:px-8 py-8 sm:py-10">
-          <div className="absolute inset-0 bg-gradient-to-br from-positive/8 via-transparent to-transparent pointer-events-none" />
-          <div className="relative">
-            <div className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.2em] text-muted mb-4">
-              <span className="h-2 w-2 rounded-full bg-positive shadow-sm" />
-              <span>Total Savings</span>
-              <span className="h-px flex-1 bg-line hidden sm:block" />
-              <span className="num font-medium tracking-widest text-faint hidden sm:block">
-                {monthCount} {monthCount === 1 ? 'month' : 'months'}
-              </span>
-            </div>
-            <div className="num text-[clamp(40px,10vw,80px)] font-semibold leading-[0.9] tracking-[-0.04em] text-ink">
-              {formatPeso(totalSavings)}
-            </div>
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
-              {monthCount > 0 ? (
-                <>
-                  <span className="flex items-center gap-1.5">
-                    <TrendingUp size={14} className="text-positive" />
-                    Avg <span className="num font-semibold text-ink">{formatPeso(avgPerMonth)}</span>/mo
-                  </span>
-                  <span className="text-faint">·</span>
-                  <span>Never resets — grows across months</span>
-                </>
-              ) : (
-                <span>Set a monthly allocation to start growing your savings.</span>
-              )}
-            </div>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Savings vault"
+      description="Cumulative across all months — never resets."
+      width="max-w-2xl"
+    >
+      <div className="p-5 sm:p-6 space-y-6">
+        {/* Big total card */}
+        <div className="rounded-2xl border border-line bg-surface2/60 p-5 sm:p-6 relative overflow-hidden">
+          <div
+            className="absolute -top-12 -right-12 h-32 w-32 rounded-full opacity-[0.06]"
+            style={{ background: SAVINGS_COLOR }}
+          />
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-muted mb-2 relative">
+            <PiggyBank size={14} strokeWidth={2.5} style={{ color: SAVINGS_COLOR }} />
+            Total savings
+          </div>
+          <div
+            key={savingsTotal}
+            className="num text-[clamp(36px,8vw,56px)] font-semibold leading-none tracking-[-0.04em] text-ink relative"
+            style={{ animation: 'heroIn 300ms cubic-bezier(0.16,1,0.3,1)' }}
+          >
+            {formatPeso(savingsTotal)}
+          </div>
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] text-muted relative">
+            {hasPool && (
+              <>
+                <span className="num font-semibold text-ink">{Math.round(pctSavings)}%</span>
+                <span>of this month's salary</span>
+                <span className="text-faint">·</span>
+              </>
+            )}
+            <span className="num">{savingsHistory.length}</span>
+            <span>month{savingsHistory.length !== 1 ? 's' : ''} of saving</span>
           </div>
         </div>
-      </section>
 
-      {/* This month breakdown */}
-      <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
-        <div className="border-b border-line px-5 py-4 bg-surface/50">
-          <h2 className="text-[15px] font-semibold tracking-tight">{monthLabel(activeMonth)} Breakdown</h2>
+        {/* This month's deduction */}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
+              This month's deduction
+            </label>
+            <span className="num text-[11px] font-medium text-muted">{monthLabel(activeMonth)}</span>
+          </div>
+          <div className="flex flex-col sm:flex-row items-stretch gap-2">
+            <div className="flex h-12 flex-1 items-center rounded-xl border border-line bg-surface px-4 shadow-sm min-w-0">
+              <span className="text-[15px] font-medium text-muted mr-1">₱</span>
+              <input
+                ref={inputRef}
+                value={focused ? draft : (savingsDeduction ? NUM_FMT.format(savingsDeduction) : '')}
+                onFocus={() => {
+                  setFocused(true);
+                  setDraft(savingsDeduction ? String(savingsDeduction) : '');
+                  requestAnimationFrame(() => inputRef.current?.select());
+                }}
+                onChange={(e) => setDraft(e.target.value.replace(/[^0-9.]/g, ''))}
+                onBlur={commit}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+                }}
+                inputMode="decimal"
+                placeholder="0"
+                className="num w-full min-w-0 bg-transparent text-[18px] font-semibold text-ink focus:outline-none placeholder:text-faint"
+                aria-label="Savings deduction"
+              />
+            </div>
+            <div className="flex gap-1.5 shrink-0 flex-wrap">
+              {quickPicks.map((p) => {
+                const active = hasPool && Math.round(pctSavings) === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => applyPct(p)}
+                    disabled={!hasPool}
+                    className={cx(
+                      'h-12 px-3 sm:px-3.5 rounded-xl border text-[12px] font-bold transition-colors',
+                      active
+                        ? 'border-transparent bg-ink text-bg'
+                        : 'border-line bg-surface text-muted hover:bg-hover hover:text-ink',
+                      !hasPool && 'opacity-40 pointer-events-none',
+                    )}
+                  >
+                    {p}%
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <p className="mt-2 text-[11px] text-muted">
+            {hasPool
+              ? <>Deducted from this month's pool of {formatPeso(pool)} · {Math.round(pctSavings)}% saved</>
+              : 'Set a starting salary first to enable percentage picks.'}
+          </p>
         </div>
-        <div className="p-5 sm:p-6 space-y-5">
-          {/* Allocation input */}
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted mb-2 flex items-center gap-1.5">
-              <PiggyBank size={12} className="text-positive" /> Monthly savings allocation
-            </div>
-            <MoneyInput
-              value={savingsAllocation}
-              onCommit={onSavingsChange}
-              ariaLabel="Monthly savings allocation"
-              className="text-[28px] font-semibold tracking-tight"
-              inputClassName="text-[28px] font-semibold tracking-tight text-positive"
-            />
-            {pool > 0 && (
-              <p className="mt-2 text-[12px] text-muted">
-                That's <span className="num font-semibold text-positive">{Math.round(savingsPct)}%</span> of your {formatPeso(pool)} salary
-              </p>
-            )}
-            {savingsAllocation > pool && pool > 0 && (
-              <p className="mt-1 text-[11px] font-medium text-negative flex items-center gap-1">
-                <TriangleAlert size={12} /> Savings exceeds total salary
-              </p>
-            )}
-          </div>
 
-          {/* Salary flow */}
-          <div className="rounded-xl border border-line bg-surface2/50 overflow-hidden">
-            <div className="px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.18em] text-muted border-b border-line bg-surface/50">
-              Salary Flow
-            </div>
-            <div className="p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-medium text-muted">Total salary</span>
-                <span className="num text-[14px] font-semibold text-ink">{formatPeso(pool)}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-medium text-positive flex items-center gap-1.5">
-                  <PiggyBank size={13} /> Savings
-                </span>
-                <span className="num text-[14px] font-semibold text-positive">−{formatPeso(savingsAllocation)}</span>
-              </div>
-              <div className="flex items-center justify-between border-t border-line/70 pt-3">
-                <span className="text-[13px] font-medium text-muted">Available for expenses</span>
-                <span className="num text-[14px] font-semibold text-ink">{formatPeso(pool - savingsAllocation)}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-medium text-negative">Expenses</span>
-                <span className="num text-[14px] font-semibold text-negative">−{formatPeso(totalDeducted)}</span>
-              </div>
-              <div className="flex items-center justify-between border-t border-line pt-3">
-                <span className="text-[14px] font-semibold text-ink">Remaining</span>
-                <span className={cx('num text-[15px] font-bold', overspent ? 'text-negative' : 'text-ink')}>
-                  {formatPeso(remaining)}
-                </span>
-              </div>
-            </div>
+        {/* History */}
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-[13px] font-semibold text-ink">History</h3>
+            <span className="num text-[11px] font-medium text-muted">
+              {savingsHistory.length} deposit{savingsHistory.length !== 1 ? 's' : ''}
+            </span>
           </div>
-
-          {/* Percentage cards */}
-          {pool > 0 && (
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="rounded-xl border border-line bg-surface p-3 text-center">
-                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted mb-1">Expenses</div>
-                <div className="num text-[20px] font-bold text-negative">{Math.round(expensesPct)}%</div>
-                <div className="num text-[10px] font-medium text-faint mt-0.5">{formatPeso(totalDeducted)}</div>
-              </div>
-              <div className="rounded-xl border border-line bg-surface p-3 text-center">
-                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted mb-1">Savings</div>
-                <div className="num text-[20px] font-bold text-positive">{Math.round(savingsPct)}%</div>
-                <div className="num text-[10px] font-medium text-faint mt-0.5">{formatPeso(savingsAllocation)}</div>
-              </div>
-              <div className="rounded-xl border border-line bg-surface p-3 text-center">
-                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted mb-1">Remaining</div>
-                <div className={cx('num text-[20px] font-bold', overspent ? 'text-negative' : 'text-ink')}>
-                  {Math.round(Math.max(0, remainingPct))}%
-                </div>
-                <div className="num text-[10px] font-medium text-faint mt-0.5">{formatPeso(remaining)}</div>
-              </div>
+          {listRows.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center">
+              <PiggyBank size={24} strokeWidth={1.8} className="mx-auto text-faint mb-2" />
+              <p className="text-[13px] font-medium text-muted">No savings yet.</p>
+              <p className="text-[11px] text-faint mt-1">Set a deduction above to start your vault.</p>
             </div>
+          ) : (
+            <ul className="space-y-2">
+              {listRows.map((m) => {
+                const amt = m.savingsAmount || 0;
+                const w = maxAmt > 0 ? (amt / maxAmt) * 100 : 0;
+                const isCurrent = m.id === activeMonth;
+                return (
+                  <li
+                    key={m.id}
+                    className={cx(
+                      'rounded-xl border px-4 py-3 shadow-sm',
+                      isCurrent ? 'border-lineStrong bg-surface2/60' : 'border-line bg-surface',
+                    )}
+                  >
+                    <div className="flex items-baseline justify-between gap-3 mb-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[13px] font-semibold text-ink truncate">
+                          {monthLabel(m.id)}
+                        </span>
+                        {isCurrent && (
+                          <span
+                            className="shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider"
+                            style={{ background: SAVINGS_COLOR, color: '#fff' }}
+                          >
+                            Current
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-baseline gap-2 shrink-0">
+                        <span className="num text-[13px] font-semibold text-ink">{formatPeso(amt)}</span>
+                        <span className="num text-[11px] font-bold text-muted w-10 text-right">
+                          {Math.round(m.pct)}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{ width: `${w}%`, background: SAVINGS_COLOR }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
-      </section>
 
-      {/* History */}
-      <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
-        <div className="border-b border-line px-5 py-4 bg-surface/50 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Wallet size={15} className="text-muted" />
-            <h2 className="text-[15px] font-semibold tracking-tight">Savings History</h2>
-          </div>
-          <span className="num rounded-md bg-surface2 border border-line px-2 py-0.5 text-[11px] font-bold text-muted">
-            {monthCount}
-          </span>
-        </div>
-        {savingsHistory.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-surface2 text-faint mb-2">
-              <PiggyBank size={20} strokeWidth={2} />
+        {/* Footer stats */}
+        {savingsHistory.length > 0 && (
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-line bg-surface px-4 py-3">
+              <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted mb-1">
+                Monthly average
+              </div>
+              <div className="num text-[15px] font-semibold text-ink">{formatPeso(avgAmt)}</div>
+              <div className="num text-[10px] font-medium text-muted mt-0.5">
+                ~{Math.round(avgPct)}% of salary
+              </div>
             </div>
-            <p className="text-[14px] font-semibold text-ink">No savings yet</p>
-            <p className="max-w-[260px] text-[12px] font-medium text-muted">
-              Set a monthly allocation above and your savings will accumulate here across months.
-            </p>
-          </div>
-        ) : (
-          <div>
-            <div className="grid grid-cols-[1fr_auto_auto] gap-3 px-5 py-2.5 text-[10px] font-bold uppercase tracking-[0.18em] text-muted bg-surface2/40 border-b border-line">
-              <span>Month</span>
-              <span className="text-right">Added</span>
-              <span className="text-right min-w-[80px]">Total</span>
-            </div>
-            <ul className="divide-y divide-line">
-              {savingsHistory.map((h, i) => (
-                <li
-                  key={h.month}
-                  className={cx(
-                    'grid grid-cols-[1fr_auto_auto] gap-3 px-5 py-3.5 items-center transition-colors hover:bg-hover/40',
-                    i === 0 && 'bg-positive/[0.03]',
-                  )}
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    {i === 0 && <span className="h-1.5 w-1.5 rounded-full bg-positive shrink-0" />}
-                    <span className="text-[13px] font-medium text-ink truncate">{monthLabel(h.month)}</span>
-                  </span>
-                  <span className="num text-[13px] font-semibold text-positive text-right">
-                    +{formatPeso(h.amount)}
-                  </span>
-                  <span className="num text-[13px] font-semibold text-ink text-right min-w-[80px]">
-                    {formatPeso(h.cumulative)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <div className="flex items-baseline justify-between border-t border-line px-5 py-3 bg-surface/50">
-              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">Total Saved</span>
-              <span className="num text-[14px] font-bold text-positive">{formatPeso(totalSavings)}</span>
+            <div className="rounded-xl border border-line bg-surface px-4 py-3">
+              <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted mb-1">
+                Total deposited
+              </div>
+              <div className="num text-[15px] font-semibold text-ink">{formatPeso(savingsTotal)}</div>
+              <div className="text-[10px] font-medium text-muted mt-0.5">
+                across {savingsHistory.length} month{savingsHistory.length !== 1 ? 's' : ''}
+              </div>
             </div>
           </div>
         )}
-      </section>
-    </div>
+      </div>
+    </Modal>
   );
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SETTINGS + OTHER MODALS
+   ═══════════════════════════════════════════════════════════════════════ */
 
 function SettingsModal({
   open, onClose, settings, onSave, categories, onAddCategory, onDeleteCategory,
@@ -1735,7 +1799,7 @@ function SettingsModal({
             <div>
               <h3 className="text-[14px] font-semibold text-ink">Data Management</h3>
               <p className="text-[12px] text-muted mb-4">Export your ledger or clear your data.</p>
-              
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
                 <button type="button" onClick={onExportCSV} className={cx(btnBase, btnOutline, 'h-10')}>
                   <Download size={14} strokeWidth={2} /> Export CSV
@@ -1764,7 +1828,7 @@ function SettingsModal({
                     <p className="flex items-center gap-2 text-[13px] font-semibold text-negative">
                       <TriangleAlert size={16} strokeWidth={2} /> Are you absolutely sure?
                     </p>
-                    <p className="text-[12px] text-negative/80 mt-1 mb-3">This will delete all months, expenses, savings history, and custom categories. This cannot be undone.</p>
+                    <p className="text-[12px] text-negative/80 mt-1 mb-3">This will delete all months, expenses, savings, and custom categories. This cannot be undone.</p>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <button
                         type="button"
@@ -1793,7 +1857,7 @@ function SettingsModal({
               <p className="text-[12px] text-muted mb-4">
                 {mode === 'firebase' ? 'Synced to Firebase in real time.' : 'Firebase not configured — data lives in this browser.'}
               </p>
-              
+
               <div className="rounded-xl border border-line bg-surface2 px-4 py-3 mb-6 shadow-sm">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted">Status</span>
@@ -1845,14 +1909,12 @@ function NewMonthModal({ open, onClose, activeMonth, pool, expenses, catMap, onC
   const suggested = useMemo(() => shiftMonth(activeMonth, 1), [activeMonth]);
   const [month, setMonth] = useState(suggested);
   const [salary, setSalary] = useState(String(pool || 0));
-  const [savings, setSavings] = useState('0');
   const [mode, setMode] = useState('none');
 
   useEffect(() => {
     if (!open) return;
     setMonth(suggested);
     setSalary(String(pool || 0));
-    setSavings('0');
     setMode('none');
   }, [open, suggested, pool]);
 
@@ -1871,7 +1933,7 @@ function NewMonthModal({ open, onClose, activeMonth, pool, expenses, catMap, onC
         .filter((e) => RECURRING.includes(catMap[e.categoryId]?.name))
         .map((e) => ({ title: e.title, amount: e.amount, categoryId: e.categoryId, month }));
     }
-    onCreate({ month, startingSalary: parseAmt(salary), savingsAllocation: parseAmt(savings), items });
+    onCreate({ month, startingSalary: parseAmt(salary), items });
   };
 
   const opts = [
@@ -1896,19 +1958,6 @@ function NewMonthModal({ open, onClose, activeMonth, pool, expenses, catMap, onC
               inputMode="decimal"
               className={cx(inputBase, 'num h-11')}
             />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-              <PiggyBank size={12} className="text-positive" /> Monthly savings (₱)
-            </label>
-            <input
-              value={savings}
-              onChange={(e) => setSavings(e.target.value.replace(/[^0-9.]/g, ''))}
-              inputMode="decimal"
-              placeholder="0"
-              className={cx(inputBase, 'num h-11')}
-            />
-            <p className="mt-1.5 text-[11px] text-muted">Deducted from salary and added to your cumulative savings.</p>
           </div>
         </div>
 
@@ -2064,7 +2113,7 @@ function download(filename, content, mime) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function exportCSV({ month, expenses, catMap, pool, savingsAllocation }) {
+function exportCSV({ month, expenses, catMap, pool, savingsDeduction }) {
   const head = ['Date', 'Item', 'Category', 'Amount (PHP)'];
   const cell = (v) => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
   const rows = [...expenses].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)).map((e) => [
@@ -2074,22 +2123,22 @@ function exportCSV({ month, expenses, catMap, pool, savingsAllocation }) {
     Number(e.amount || 0).toFixed(2),
   ]);
   const total = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-  const sav = Number(savingsAllocation || 0);
+  const savings = Number(savingsDeduction || 0);
   const footer = [
     [],
     ['', '', 'Starting pool', Number(pool || 0).toFixed(2)],
-    ['', '', 'Savings allocation', sav.toFixed(2)],
+    ['', '', 'Savings deduction', savings.toFixed(2)],
     ['', '', 'Total deducted', total.toFixed(2)],
-    ['', '', 'Remaining', (Number(pool || 0) - sav - total).toFixed(2)],
+    ['', '', 'Remaining', (Number(pool || 0) - savings - total).toFixed(2)],
   ];
   const csv = [head, ...rows, ...footer].map((r) => r.join(',')).join('\n');
   download(`peso-ledger-${month}.csv`, `\uFEFF${csv}`, 'text/csv;charset=utf-8;');
 }
 
-function exportJSON({ month, expenses, categories, record }) {
+function exportJSON({ month, expenses, categories, record, savingsTotal }) {
   download(
     `peso-ledger-${month}.json`,
-    JSON.stringify({ exportedAt: new Date().toISOString(), month, record, categories, expenses }, null, 2),
+    JSON.stringify({ exportedAt: new Date().toISOString(), month, record, categories, expenses, savingsTotal }, null, 2),
     'application/json',
   );
 }
@@ -2103,10 +2152,10 @@ export default function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newMonthOpen, setNewMonthOpen] = useState(false);
+  const [savingsOpen, setSavingsOpen] = useState(false);
   const [catDialog, setCatDialog] = useState(null);
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('newest');
-  const [view, setView] = useState('expenses');
 
   useEffect(() => { setFilter('all'); }, [budget.activeMonth]);
   useEffect(() => {
@@ -2160,12 +2209,18 @@ export default function App() {
       expenses: budget.monthExpenses,
       catMap: budget.catMap,
       pool: budget.pool,
-      savingsAllocation: budget.savingsAllocation,
+      savingsDeduction: budget.savingsDeduction,
     });
     toast.push({ message: 'CSV exported' });
   };
   const handleExportJSON = () => {
-    exportJSON({ month: budget.activeMonth, expenses: budget.monthExpenses, categories: budget.categories, record: budget.monthRecord });
+    exportJSON({
+      month: budget.activeMonth,
+      expenses: budget.monthExpenses,
+      categories: budget.categories,
+      record: budget.monthRecord,
+      savingsTotal: budget.savingsTotal,
+    });
     toast.push({ message: 'JSON exported' });
   };
   const handleReset = () => {
@@ -2183,13 +2238,17 @@ export default function App() {
     else if (kind === 'json') handleExportJSON();
     else if (kind === 'reset') handleReset();
   };
-  const handleCreateMonth = ({ month, startingSalary, savingsAllocation, items }) => {
-    budget.saveMonth(month, { startingSalary, extraIncome: 0, savingsAllocation });
+  const handleCreateMonth = ({ month, startingSalary, items }) => {
+    budget.saveMonth(month, { startingSalary, extraIncome: 0, savingsDeduction: 0 });
     if (items.length) budget.addExpenses(items);
     budget.setActiveMonth(month);
     setNewMonthOpen(false);
     setFilter('all');
     toast.push({ message: `${monthLabel(month)} created${items.length ? ` · ${items.length} items` : ''}` });
+  };
+
+  const handleSavingsChange = (v) => {
+    budget.saveMonth(budget.activeMonth, { savingsDeduction: v });
   };
 
   if (!auth.ready || budget.loading) {
@@ -2215,22 +2274,25 @@ export default function App() {
         onSettings={() => setSettingsOpen(true)}
         onToggleTheme={toggle}
         theme={theme}
+        onSavings={() => setSavingsOpen(true)}
       />
 
       <Hero
         month={budget.activeMonth}
         startingSalary={budget.startingSalary}
         extraIncome={budget.extraIncome}
-        savingsAllocation={budget.savingsAllocation}
+        savingsDeduction={budget.savingsDeduction}
         pool={budget.pool}
         totalDeducted={budget.totalDeducted}
         remaining={budget.remaining}
-        expensesPct={budget.expensesPct}
-        savingsPct={budget.savingsPct}
-        remainingPct={budget.remainingPct}
+        pctExpenses={budget.pctExpenses}
+        pctSavings={budget.pctSavings}
+        pctRemaining={budget.pctRemaining}
+        savingsTotal={budget.savingsTotal}
         onSalaryChange={(v) => budget.saveMonth(budget.activeMonth, { startingSalary: v })}
         onExtraChange={(v) => budget.saveMonth(budget.activeMonth, { extraIncome: v })}
-        onSavingsChange={(v) => budget.saveMonth(budget.activeMonth, { savingsAllocation: v })}
+        onSavingsChange={handleSavingsChange}
+        onOpenSavings={() => setSavingsOpen(true)}
       />
 
       <QuickAdd
@@ -2241,48 +2303,30 @@ export default function App() {
       />
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
-        <ViewTabs view={view} onChange={setView} savingsTotal={budget.totalSavings} />
-
-        {view === 'expenses' ? (
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.75fr_1fr] lg:gap-8">
-            <Ledger
-              expenses={budget.monthExpenses}
-              categories={budget.categories}
-              catMap={budget.catMap}
-              filter={filter}
-              onFilterChange={setFilter}
-              sort={sort}
-              onSortChange={setSort}
-              onUpdate={handleUpdate}
-              onDelete={handleDelete}
-            />
-            <Categories
-              catTotals={budget.catTotals}
-              hideEmpty={budget.settings.hideEmptyCategories ?? true}
-              onToggleHideEmpty={() => budget.saveSettings({ hideEmptyCategories: !(budget.settings.hideEmptyCategories ?? true) })}
-              filter={filter}
-              onFilter={setFilter}
-              pool={budget.pool}
-              onAdd={() => setCatDialog({ mode: 'create' })}
-              onEdit={(c) => setCatDialog({ mode: 'edit', category: c })}
-              onDelete={handleCatDelete}
-            />
-          </div>
-        ) : (
-          <SavingsView
-            totalSavings={budget.totalSavings}
-            savingsHistory={budget.savingsHistory}
-            activeMonth={budget.activeMonth}
-            savingsAllocation={budget.savingsAllocation}
-            pool={budget.pool}
-            totalDeducted={budget.totalDeducted}
-            remaining={budget.remaining}
-            expensesPct={budget.expensesPct}
-            savingsPct={budget.savingsPct}
-            remainingPct={budget.remainingPct}
-            onSavingsChange={(v) => budget.saveMonth(budget.activeMonth, { savingsAllocation: v })}
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.75fr_1fr] lg:gap-8">
+          <Ledger
+            expenses={budget.monthExpenses}
+            categories={budget.categories}
+            catMap={budget.catMap}
+            filter={filter}
+            onFilterChange={setFilter}
+            sort={sort}
+            onSortChange={setSort}
+            onUpdate={handleUpdate}
+            onDelete={handleDelete}
           />
-        )}
+          <Categories
+            catTotals={budget.catTotals}
+            hideEmpty={budget.settings.hideEmptyCategories ?? true}
+            onToggleHideEmpty={() => budget.saveSettings({ hideEmptyCategories: !(budget.settings.hideEmptyCategories ?? true) })}
+            filter={filter}
+            onFilter={setFilter}
+            pool={budget.pool}
+            onAdd={() => setCatDialog({ mode: 'create' })}
+            onEdit={(c) => setCatDialog({ mode: 'edit', category: c })}
+            onDelete={handleCatDelete}
+          />
+        </div>
 
         <p className="mt-12 flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-faint">
           {auth.mode === 'firebase' ? <Cloud size={12} strokeWidth={2.5} /> : <CloudOff size={12} strokeWidth={2.5} />}
@@ -2312,6 +2356,18 @@ export default function App() {
         installPrompt={pwa.installPrompt}
         isInstalled={pwa.isInstalled}
         triggerInstall={pwa.triggerInstall}
+      />
+
+      <SavingsModal
+        open={savingsOpen}
+        onClose={() => setSavingsOpen(false)}
+        savingsTotal={budget.savingsTotal}
+        savingsDeduction={budget.savingsDeduction}
+        savingsHistory={budget.savingsHistory}
+        activeMonth={budget.activeMonth}
+        pool={budget.pool}
+        pctSavings={budget.pctSavings}
+        onDeductionChange={handleSavingsChange}
       />
 
       <NewMonthModal
