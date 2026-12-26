@@ -358,6 +358,7 @@ function useBudget(uid) {
       if (a.e && a.m && a.c && a.s) setLoading(false);
     };
 
+    
     const unsub = store.subscribe({
       expenses: (expenses) => { arrived.current.e = true; setState((s) => ({ ...s, expenses })); check(); },
       months: (months) => { arrived.current.m = true; setState((s) => ({ ...s, months })); check(); },
